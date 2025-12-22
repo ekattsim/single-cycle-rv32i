@@ -7,23 +7,22 @@ entity Core is
         reset : in std_logic;
         clock : in std_logic;
 
-        currInstAddr : out std_logic_vector(31 downto 0);
-        inst         : in  std_logic_vector(31 downto 0);
+        instAddr : out std_logic_vector(31 downto 0);
+        inst     : in  std_logic_vector(31 downto 0);
 
         memEn     : out std_logic;
-        memWrite  : out std_logic_vector(3 downto 0);
-        ALUResult : out std_logic_vector(31 downto 0);
-        rs2Data   : out std_logic_vector(31 downto 0);
-        data      : in  std_logic_vector(31 downto 0));
+        writeEn   : out std_logic_vector(3 downto 0);
+        dataAddr  : out std_logic_vector(31 downto 0);
+        dataWrite : out std_logic_vector(31 downto 0);
+        dataRead  : in  std_logic_vector(31 downto 0));
 end entity Core;
 
 architecture Core_ARCH of Core is
 
     -- general
-    constant XLEN   : integer   := 32;
-    constant ACTIVE : std_logic := '1';
+    constant XLEN : integer := 32;
 
-    subtype word is std_logic_vector(XLEN-1 downto 0);
+    subtype word is std_logic_vector(XLEN downto 0);
 
     -- fetch (IF)
     signal seqNextAddr    : word;
@@ -53,7 +52,6 @@ architecture Core_ARCH of Core is
     signal ALUSrc     : std_logic;
     signal memToReg   : std_logic;
     signal branch     : std_logic;
-    signal memEn_s    : std_logic;
     signal memWrite_s : std_logic_vector(3 downto 0);
 
     signal rs1       : word;
@@ -77,9 +75,9 @@ architecture Core_ARCH of Core is
 
 begin
 
-    memWrite  <= memWrite_s;
-    ALUResult <= ALUResult_s;
-    rs2Data   <= rs2Data_s;
+    writeEn   <= memWrite_s;
+    dataAddr  <= ALUResult_s;
+    dataWrite <= rs2Data_s;
 
     NEXT_INST_MUX : with branchTaken select
         nextInstAddr <=
@@ -95,18 +93,23 @@ begin
             nextInst => nextInstAddr,
             currInst => currInstAddr_s);
 
-    currInstAddr <= currInstAddr_s;
+    instAddr <= currInstAddr_s;
 
     -- calculate next sequential instruction address
     seqNextAddr <= std_logic_vector(unsigned(currInstAddr_s) + to_unsigned(4, XLEN));
+
+    -- decode the register addresses from the instruction
+    rs1 <= inst(19 downto 15);
+    rs2 <= inst(24 downto 20);
+    rd  <= inst(11 downto 7);
 
     RegFile_1 : entity work.RegFile
         port map (
             reset     => reset,
             clock     => clock,
-            rs1       => inst(19 downto 15),
-            rs2       => inst(24 downto 20),
-            rd        => inst(11 downto 7),
+            rs1       => rs1,
+            rs2       => rs2,
+            rd        => rd,
             writeData => regWriteData,
             writeEn   => regWrite,
             rs1Data   => operand1,
@@ -139,9 +142,9 @@ begin
 
     -- calculate branch instruction address
     branchAddr <= std_logic_vector(signed(currInstAddr_s) + signed(immediate));
-    
+
     -- decode instruction
-    opcode <= inst(6 downto 0);
+    opcode      <= inst(6 downto 0);
     functFields <= inst(31 downto 25) & inst(14 downto 12);
 
     -- purpose: generate control signals for the datapath
@@ -162,7 +165,7 @@ begin
         case opcode is
             when opcodes.r_type =>
                 regWrite <= '1';
-                ALUOp    <= "10";  		-- use functFields to determine ALUOp
+                ALUOp    <= "10";       -- use functFields to determine ALUOp
 
             when opcodes.i_type =>
                 regWrite <= '1';
@@ -175,7 +178,7 @@ begin
                 ALUSrc     <= '1';
 
             when opcodes.sb_type =>
-                ALUOp  <= "01";  		-- "01" means subtract
+                ALUOp  <= "01";         -- "01" means subtract
                 branch <= '1';
 
             when others => null;
@@ -221,13 +224,12 @@ begin
             result   => ALUResult_s);
 
     -- misc dataflow statements
-    memEn_s     <= or memWrite_s or memRead;
+    memEn       <= or memWrite_s or memRead;
     branchTaken <= zero and branch;
-    memEn       <= memEn_s;
 
     ALU_MEM_MUX : with memToReg select
         regWriteData <=
-        data        when '1',
+        dataRead    when '1',
         ALUResult_s when others;
 
 end Core_ARCH;
