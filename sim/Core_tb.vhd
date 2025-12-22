@@ -136,13 +136,13 @@ begin
         port map (
             reset        => reset,
             clock        => clock,
-            currInstAddr => core_instAddr,
+            instAddr => core_instAddr,
             inst         => inst,
             memEn        => memEn,
-            memWrite     => memWrite,
-            ALUResult    => ALUResult,
-            rs2Data      => rs2Data,
-            data         => data);
+            writeEn     => memWrite,
+            dataAddr    => ALUResult,
+            dataWrite      => rs2Data,
+            dataRead         => data);
 
     -- Main stimulus, test, and assertion process
     STIMULUS_AND_CHECK : process
