@@ -20,7 +20,7 @@ start:
     sw x15, 420(x0)
 
     /* loop if x10=x11 */
-    beq x10, x11, -20
+    beq x10, x11, 20
 
     /* zero out stores if x10!=x11 */
     sw x0, 408(x0)
