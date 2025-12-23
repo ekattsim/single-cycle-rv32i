@@ -22,7 +22,7 @@ architecture Core_ARCH of Core is
     -- general
     constant XLEN : integer := 32;
 
-    subtype word is std_logic_vector(XLEN downto 0);
+    subtype word is std_logic_vector(31 downto 0);
 
     -- fetch (IF)
     signal seqNextAddr    : word;
@@ -54,9 +54,9 @@ architecture Core_ARCH of Core is
     signal branch     : std_logic;
     signal memWrite_s : std_logic_vector(3 downto 0);
 
-    signal rs1       : word;
-    signal rs2       : word;
-    signal rd        : word;
+    signal rs1       : std_logic_vector(4 downto 0);
+    signal rs2       : std_logic_vector(4 downto 0);
+    signal rd        : std_logic_vector(4 downto 0);
     signal operand1  : word;
     signal operand2  : word;
     signal ALUOpCode : std_logic_vector(1 downto 0);
@@ -224,7 +224,7 @@ begin
             result   => ALUResult_s);
 
     -- misc dataflow statements
-    memEn       <= or memWrite_s or memRead;
+    memEn       <= memRead or (or memWrite_s);
     branchTaken <= zero and branch;
 
     ALU_MEM_MUX : with memToReg select
